@@ -1,0 +1,6 @@
+com\gaming\leaderboard\LeaderboardApplication.class
+com\gaming\leaderboard\LeaderboardController.class
+com\gaming\leaderboard\LeaderboardEngine.class
+com\gaming\leaderboard\Player.class
+com\gaming\leaderboard\ScoreUpdateDTO.class
+com\gaming\leaderboard\PlayerComparator.class
