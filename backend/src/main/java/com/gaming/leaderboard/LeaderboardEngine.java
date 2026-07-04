@@ -1,52 +1,73 @@
 package com.gaming.leaderboard;
 
+import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
 @Service
+@RequiredArgsConstructor
 public class LeaderboardEngine {
 
-    // O(1) lookups
     private final Map<String, Player> playerCache = new HashMap<>();
-    
-    // O(log N) sorted storage
     private final TreeSet<Player> leaderboard = new TreeSet<>(new PlayerComparator());
+    private final PlayerRepository playerRepository;
 
-    public void updatePlayerScore(String playerId, int scoreToAdd) {
+    @PostConstruct
+    public void init() {
+        List<Player> savedPlayers = playerRepository.findAll();
+        System.out.println("\n🟢 SUCCESS: MongoDB connected! Loaded " + savedPlayers.size() + " players from the database.\n");
+        for (Player p : savedPlayers) {
+            if (p.getHistory() == null) {
+                p.setHistory(new ArrayList<>());
+            }
+            playerCache.put(p.getPlayerId(), p);
+            leaderboard.add(p);
+        }
+    }
+
+    public void updatePlayerScore(String playerId, int scoreToAdd, boolean isDummy) {
+        Player player;
+        int previousScore = 0;
+
         if (playerCache.containsKey(playerId)) {
-            // Step A: Player exists
-            Player player = playerCache.get(playerId);
-            
-            // Step B: MUST remove from TreeSet BEFORE modifying fields 
-            // to avoid breaking the red-black tree routing
+            player = playerCache.get(playerId);
             leaderboard.remove(player);
-            
-            // Step C: Update fields
-            player.setScore(player.getScore() + scoreToAdd);
-            player.setLastUpdatedTimestamp(System.nanoTime());
-            
-            // Step D: Re-insert the updated player object
-            leaderboard.add(player);
+            previousScore = player.getScore();
         } else {
-            // Step C: Player does not exist, instantiate a new Player
-            Player newPlayer = new Player(playerId, scoreToAdd, System.nanoTime());
-            playerCache.put(playerId, newPlayer);
-            
-            // Step D: Insert the new player object
-            leaderboard.add(newPlayer);
+            player = new Player();
+            player.setPlayerId(playerId);
+            player.setScore(0);
+            player.setHistory(new ArrayList<>());
+            playerCache.put(playerId, player);
+        }
+
+        int newScore = previousScore + scoreToAdd;
+        player.setScore(newScore);
+        // Using currentTimeMillis instead of nanoTime so frontend Date formatting works correctly
+        player.setLastUpdatedTimestamp(System.currentTimeMillis());
+
+        ScoreRecord record = new ScoreRecord(previousScore, newScore, System.currentTimeMillis());
+        if (player.getHistory() == null) {
+            player.setHistory(new ArrayList<>());
+        }
+        player.getHistory().add(record);
+
+        leaderboard.add(player);
+
+        if (!isDummy) {
+            playerRepository.save(player);
         }
     }
 
     public List<Player> getTopNPlayers(int n) {
-        // stream().limit(n) natively handles scenarios where n > leaderboard.size()
-        // .toList() (Java 16+) returns a clean, unmodifiable List
         return leaderboard.stream()
                 .limit(n)
                 .toList();
     }
 }
-

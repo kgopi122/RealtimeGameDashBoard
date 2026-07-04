@@ -22,7 +22,7 @@ public class LeaderboardController {
 
     @PostMapping("/update")
     public ResponseEntity<Void> updateScore(@RequestBody ScoreUpdateDTO dto) {
-        leaderboardEngine.updatePlayerScore(dto.getPlayerId(), dto.getScoreToAdd());
+        leaderboardEngine.updatePlayerScore(dto.getPlayerId(), dto.getScoreToAdd(), dto.isDummy());
         return ResponseEntity.ok().build();
     }
 
@@ -32,4 +32,3 @@ public class LeaderboardController {
         return ResponseEntity.ok(topPlayers);
     }
 }
-

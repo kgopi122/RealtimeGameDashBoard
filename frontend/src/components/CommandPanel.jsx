@@ -5,11 +5,8 @@ export default function CommandPanel({ players, addLog }) {
     const [scoreToAdd, setScoreToAdd] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     
-    // The Chaos Engine toggle state
     const [isStressTesting, setIsStressTesting] = useState(false);
     
-    // Use a ref for players so the stress test interval has the latest data 
-    // without needing to be cleared and restarted on every player list update.
     const playersRef = useRef(players);
     useEffect(() => {
         playersRef.current = players;
@@ -21,10 +18,13 @@ export default function CommandPanel({ players, addLog }) {
             await fetch('http://localhost:8000/api/leaderboard/update', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ playerId: id, scoreToAdd: parseInt(score, 10) }),
+                body: JSON.stringify({ 
+                    playerId: id, 
+                    scoreToAdd: parseInt(score, 10),
+                    isDummy: isAuto // Manual form sets this to false, Chaos engine to true
+                }),
             });
             
-            // Generate telemetry log entry
             const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
             addLog(`[${timestamp}] ⚡ Player ${id} gained ${score} points`);
             
@@ -38,7 +38,7 @@ export default function CommandPanel({ players, addLog }) {
     const handleSubmit = (e) => {
         e.preventDefault();
         if (!playerId || !scoreToAdd) return;
-        submitScore(playerId, scoreToAdd);
+        submitScore(playerId, scoreToAdd, false); // isDummy = false
         setPlayerId('');
         setScoreToAdd('');
     };
@@ -46,10 +46,9 @@ export default function CommandPanel({ players, addLog }) {
     const generateRandomPlayer = () => {
         const randomId = `Player_${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
         const randomScore = Math.floor(Math.random() * (5000 - 1000 + 1)) + 1000;
-        submitScore(randomId, randomScore);
+        submitScore(randomId, randomScore, false); // isDummy = false
     };
 
-    // The Chaos Engine (Automated Load Generator)
     useEffect(() => {
         if (!isStressTesting) return;
 
@@ -58,7 +57,6 @@ export default function CommandPanel({ players, addLog }) {
             let targetId;
             
             if (currentPlayers && currentPlayers.length > 0) {
-                // Pick an existing player 70% of the time, spawn a new one 30% of the time
                 if (Math.random() > 0.3) {
                     const randomIndex = Math.floor(Math.random() * currentPlayers.length);
                     targetId = currentPlayers[randomIndex].playerId;
@@ -70,10 +68,10 @@ export default function CommandPanel({ players, addLog }) {
             }
             
             const randomScore = Math.floor(Math.random() * (500 - 50 + 1)) + 50;
-            submitScore(targetId, randomScore, true);
-        }, 200); // 200ms interval fires 5 requests per second
+            submitScore(targetId, randomScore, true); // isDummy = true
+        }, 200);
 
-        return () => clearInterval(intervalId); // Crucial cleanup
+        return () => clearInterval(intervalId);
     }, [isStressTesting]);
 
     return (
@@ -140,7 +138,6 @@ export default function CommandPanel({ players, addLog }) {
                     Generate Random Player
                 </button>
                 
-                {/* Chaos Engine Toggle UI */}
                 <div className="mt-auto pt-4 border-t border-slate-700">
                     <div className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${isStressTesting ? 'bg-red-950/40 border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.2)]' : 'bg-slate-900 border-red-900/50'}`}>
                         <div>

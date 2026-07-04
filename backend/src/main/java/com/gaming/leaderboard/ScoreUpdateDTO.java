@@ -10,5 +10,5 @@ import lombok.NoArgsConstructor;
 public class ScoreUpdateDTO {
     private String playerId;
     private int scoreToAdd;
+    private boolean isDummy;
 }
-
